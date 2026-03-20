@@ -3,50 +3,19 @@ import styles from "./joystick.module.css";
 
 type MoveHandler = (direction: Direction) => void;
 
-const DIRECTIONS: Record<string, Direction> = {
-  up: { x: 0, y: -1 },
-  right: { x: 1, y: 0 },
-  down: { x: 0, y: 1 },
-  left: { x: -1, y: 0 }
-};
+const THRESHOLD = 12;
+const REPEAT_MS = 140;
 
-function createButton(label: string, directionKey: keyof typeof DIRECTIONS, onMove: MoveHandler): HTMLButtonElement {
-  const button = document.createElement("button");
-  let intervalId: number | null = null;
+function getDirection(offsetX: number, offsetY: number): Direction | null {
+  if (Math.abs(offsetX) < THRESHOLD && Math.abs(offsetY) < THRESHOLD) {
+    return null;
+  }
 
-  button.type = "button";
-  button.className = styles.button;
-  button.textContent = label;
-  button.setAttribute("aria-label", `Gehe nach ${directionKey}`);
+  if (Math.abs(offsetX) > Math.abs(offsetY)) {
+    return offsetX > 0 ? { x: 1, y: 0 } : { x: -1, y: 0 };
+  }
 
-  const startMoving = (): void => {
-    button.classList.add(styles.buttonPressed);
-    onMove(DIRECTIONS[directionKey]);
-
-    intervalId = window.setInterval(() => {
-      onMove(DIRECTIONS[directionKey]);
-    }, 140);
-  };
-
-  const stopMoving = (): void => {
-    button.classList.remove(styles.buttonPressed);
-
-    if (intervalId !== null) {
-      window.clearInterval(intervalId);
-      intervalId = null;
-    }
-  };
-
-  button.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
-    startMoving();
-  });
-
-  button.addEventListener("pointerup", stopMoving);
-  button.addEventListener("pointerleave", stopMoving);
-  button.addEventListener("pointercancel", stopMoving);
-
-  return button;
+  return offsetY > 0 ? { x: 0, y: 1 } : { x: 0, y: -1 };
 }
 
 export function createJoystick(onMove: MoveHandler): HTMLElement {
@@ -54,38 +23,102 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
   wrapper.className = styles.joystick;
   wrapper.setAttribute("aria-label", "Steuerkreuz");
 
-  const topRow = document.createElement("div");
-  topRow.className = styles.crossRow;
-  topRow.append(createSpacer(), createButton("↑", "up", onMove), createSpacer());
+  const base = document.createElement("div");
+  base.className = styles.base;
 
-  const middleRow = document.createElement("div");
-  middleRow.className = styles.crossRow;
-  middleRow.append(
-    createButton("←", "left", onMove),
-    createCenterKnob(),
-    createButton("→", "right", onMove)
-  );
+  const thumb = document.createElement("div");
+  thumb.className = styles.thumb;
+  base.append(thumb);
+  wrapper.append(base);
 
-  const bottomRow = document.createElement("div");
-  bottomRow.className = styles.crossRow;
-  bottomRow.append(createSpacer(), createButton("↓", "down", onMove), createSpacer());
+  let intervalId: number | null = null;
+  let activePointerId: number | null = null;
+  let currentDirection: Direction | null = null;
 
-  wrapper.append(topRow, middleRow, bottomRow);
+  function stopRepeating(): void {
+    if (intervalId !== null) {
+      window.clearInterval(intervalId);
+      intervalId = null;
+    }
+  }
+
+  function resetThumb(): void {
+    thumb.style.transform = "translate(-50%, -50%)";
+    thumb.classList.remove(styles.thumbActive);
+    currentDirection = null;
+    stopRepeating();
+  }
+
+  function startRepeating(direction: Direction): void {
+    stopRepeating();
+    onMove(direction);
+    intervalId = window.setInterval(() => {
+      onMove(direction);
+    }, REPEAT_MS);
+  }
+
+  function updateFromEvent(event: PointerEvent): void {
+    const rect = base.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const rawX = event.clientX - centerX;
+    const rawY = event.clientY - centerY;
+    const maxRadius = rect.width * 0.24;
+    const distance = Math.hypot(rawX, rawY);
+    const factor = distance > maxRadius ? maxRadius / distance : 1;
+    const offsetX = rawX * factor;
+    const offsetY = rawY * factor;
+    const nextDirection = getDirection(rawX, rawY);
+
+    thumb.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`;
+    thumb.classList.add(styles.thumbActive);
+
+    if (!nextDirection) {
+      currentDirection = null;
+      stopRepeating();
+      return;
+    }
+
+    if (
+      !currentDirection ||
+      currentDirection.x !== nextDirection.x ||
+      currentDirection.y !== nextDirection.y
+    ) {
+      currentDirection = nextDirection;
+      startRepeating(nextDirection);
+    }
+  }
+
+  base.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    activePointerId = event.pointerId;
+    base.setPointerCapture(event.pointerId);
+    updateFromEvent(event);
+  });
+
+  base.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== activePointerId) {
+      return;
+    }
+
+    updateFromEvent(event);
+  });
+
+  function endPointer(event: PointerEvent): void {
+    if (event.pointerId !== activePointerId) {
+      return;
+    }
+
+    activePointerId = null;
+    resetThumb();
+  }
+
+  base.addEventListener("pointerup", endPointer);
+  base.addEventListener("pointercancel", endPointer);
+  base.addEventListener("lostpointercapture", () => {
+    activePointerId = null;
+    resetThumb();
+  });
 
   return wrapper;
-}
-
-function createSpacer(): HTMLDivElement {
-  const spacer = document.createElement("div");
-  spacer.className = styles.spacer;
-  spacer.setAttribute("aria-hidden", "true");
-  return spacer;
-}
-
-function createCenterKnob(): HTMLDivElement {
-  const knob = document.createElement("div");
-  knob.className = styles.button;
-  knob.textContent = "●";
-  knob.setAttribute("aria-hidden", "true");
-  return knob;
 }

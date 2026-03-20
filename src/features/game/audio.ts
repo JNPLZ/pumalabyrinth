@@ -1,4 +1,5 @@
 let audioContext: AudioContext | null = null;
+let soundEnabled = true;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === "undefined") {
@@ -19,6 +20,10 @@ function getAudioContext(): AudioContext | null {
 }
 
 function playTone(frequency: number, duration: number, volume: number): void {
+  if (!soundEnabled) {
+    return;
+  }
+
   const context = getAudioContext();
 
   if (!context) {
@@ -45,6 +50,18 @@ function playTone(frequency: number, duration: number, volume: number): void {
 
   oscillator.start(now);
   oscillator.stop(now + duration + 0.02);
+}
+
+export function isSoundEnabled(): boolean {
+  return soundEnabled;
+}
+
+export function setSoundEnabled(enabled: boolean): void {
+  soundEnabled = enabled;
+}
+
+export function playPelletSound(): void {
+  playTone(420, 0.08, 0.03);
 }
 
 export function playSnackSound(): void {

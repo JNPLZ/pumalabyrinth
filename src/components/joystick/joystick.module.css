@@ -1,38 +1,56 @@
 .joystick {
   display: grid;
-  gap: 0.18rem;
-  justify-items: center;
+  place-items: center;
   user-select: none;
   touch-action: none;
 }
 
-.crossRow {
-  display: flex;
-  gap: 0.18rem;
-  align-items: center;
-  justify-content: center;
+.base {
+  position: relative;
+  width: 4.4rem;
+  height: 4.4rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 30%, #fff8e9 0%, #efdfbb 68%, #dcc391 100%);
+  box-shadow: inset 0 0.08rem 0.4rem rgba(255, 255, 255, 0.8), 0 0.2rem 0.6rem rgba(83, 73, 43, 0.18);
 }
 
-.spacer {
-  width: 2.25rem;
-  height: 2.25rem;
+.base::before,
+.base::after {
+  content: "";
+  position: absolute;
+  background: rgba(120, 95, 49, 0.16);
+  border-radius: 999px;
 }
 
-.button {
-  width: 2.25rem;
-  height: 2.25rem;
-  border: none;
-  border-radius: 0.85rem;
+.base::before {
+  left: 50%;
+  top: 0.6rem;
+  bottom: 0.6rem;
+  width: 0.18rem;
+  transform: translateX(-50%);
+}
+
+.base::after {
+  top: 50%;
+  left: 0.6rem;
+  right: 0.6rem;
+  height: 0.18rem;
+  transform: translateY(-50%);
+}
+
+.thumb {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1.95rem;
+  height: 1.95rem;
+  border-radius: 999px;
   background: linear-gradient(180deg, #fffef7 0%, #f4ead7 100%);
-  box-shadow: 0 0.2rem 0.6rem rgba(83, 73, 43, 0.16);
-  color: #4a3d1f;
-  font: inherit;
-  font-size: 0.92rem;
-  font-weight: 700;
+  box-shadow: 0 0.18rem 0.45rem rgba(83, 73, 43, 0.2);
+  transform: translate(-50%, -50%);
+  transition: transform 70ms linear, background 100ms ease;
 }
 
-.button:active,
-.buttonPressed {
-  transform: translateY(0.08rem) scale(0.98);
+.thumbActive {
   background: linear-gradient(180deg, #ffe9b9 0%, #f1d68f 100%);
 }
