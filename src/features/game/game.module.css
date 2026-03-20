@@ -1,0 +1,175 @@
+.shell {
+  min-height: 100vh;
+  padding: 1rem;
+}
+
+.layout {
+  max-width: 68rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 1rem;
+}
+
+.panel {
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(85, 81, 63, 0.12);
+  border-radius: 1.5rem;
+  padding: 1rem;
+  box-shadow: 0 0.75rem 2rem rgba(63, 68, 48, 0.08);
+}
+
+.hero {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.eyebrow {
+  margin: 0;
+  color: #8f7746;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  color: #2d2a22;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  line-height: 0.95;
+}
+
+.intro {
+  margin: 0;
+  max-width: 36rem;
+  color: #555143;
+  font-size: 1rem;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.badge {
+  padding: 0.5rem 0.8rem;
+  border-radius: 999px;
+  background: #f6edda;
+  color: #5b4825;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.gameArea {
+  display: grid;
+  gap: 1rem;
+}
+
+.boardFrame {
+  overflow: auto;
+  padding: 0.6rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(180deg, #f7efd8 0%, #f2e5c6 100%);
+}
+
+.board {
+  display: grid;
+  width: max-content;
+  margin: 0 auto;
+  gap: 0.15rem;
+  background: #dccca5;
+  padding: 0.2rem;
+  border-radius: 1rem;
+}
+
+.cell {
+  width: min(5.5vw, 1.55rem);
+  aspect-ratio: 1;
+  border-radius: 0.32rem;
+}
+
+.wall {
+  background: #b89762;
+}
+
+.path {
+  background: #fffaf0;
+}
+
+.snack {
+  position: relative;
+  background: #fff8eb;
+}
+
+.snack::after {
+  content: "";
+  position: absolute;
+  inset: 28%;
+  border-radius: 999px;
+  background: #da7f31;
+}
+
+.exit {
+  background: #d5f0d0;
+  box-shadow: inset 0 0 0 0.12rem #63a35c;
+}
+
+.player {
+  display: grid;
+  place-items: center;
+  background: #fff4dc;
+}
+
+.player::after {
+  content: "🐆";
+  font-size: clamp(0.9rem, 3vw, 1.1rem);
+}
+
+.controls {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+.hint {
+  margin: 0;
+  color: #67604b;
+  font-size: 0.96rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.button {
+  border: none;
+  border-radius: 999px;
+  padding: 0.8rem 1.1rem;
+  background: #e9b95f;
+  color: #3d2d12;
+  font: inherit;
+  font-weight: 700;
+  box-shadow: 0 0.3rem 0.9rem rgba(133, 102, 34, 0.18);
+}
+
+.buttonSecondary {
+  background: #f4eee0;
+  color: #514b3d;
+}
+
+.status {
+  min-height: 1.5rem;
+  margin: 0;
+  color: #3e6f38;
+  font-weight: 700;
+}
+
+@media (min-width: 860px) {
+  .gameArea {
+    grid-template-columns: minmax(0, 1fr) 16rem;
+    align-items: start;
+  }
+}

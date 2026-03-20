@@ -1,0 +1,17 @@
+{
+  "name": "Puma-Labyrinth",
+  "short_name": "PumaLab",
+  "description": "Ein kindgerechtes Labyrinth-Spiel mit einem hungrigen Puma.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5efdf",
+  "theme_color": "#f5efdf",
+  "icons": [
+    {
+      "src": "./icons/puma-mask.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

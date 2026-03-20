@@ -1,0 +1,38 @@
+.joystick {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: center;
+  user-select: none;
+  touch-action: none;
+}
+
+.crossRow {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.spacer {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.button {
+  width: 3.5rem;
+  height: 3.5rem;
+  border: none;
+  border-radius: 1.2rem;
+  background: linear-gradient(180deg, #fffef7 0%, #f4ead7 100%);
+  box-shadow: 0 0.2rem 0.6rem rgba(83, 73, 43, 0.16);
+  color: #4a3d1f;
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.button:active,
+.buttonPressed {
+  transform: translateY(0.08rem) scale(0.98);
+  background: linear-gradient(180deg, #ffe9b9 0%, #f1d68f 100%);
+}
