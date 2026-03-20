@@ -1,5 +1,10 @@
 import { createJoystick } from "../../components/joystick/createJoystick";
-import type { CellType, Direction, GameState } from "../../types/game";
+import type {
+  CellType,
+  Direction,
+  GameState,
+  SnackType,
+} from "../../types/game";
 import { createGameState, movePlayer, resetGameState } from "./gameState";
 import styles from "./game.module.css";
 
@@ -7,8 +12,44 @@ const KEY_TO_DIRECTION: Record<string, Direction> = {
   ArrowUp: { x: 0, y: -1 },
   ArrowRight: { x: 1, y: 0 },
   ArrowDown: { x: 0, y: 1 },
-  ArrowLeft: { x: -1, y: 0 }
+  ArrowLeft: { x: -1, y: 0 },
 };
+
+const SNACK_EMOJIS: Record<SnackType, string> = {
+  deer: "🦌",
+  fish: "🐟",
+  bird: "🐦‍⬛",
+  mouse: "🐁",
+};
+
+const SNACK_POINTS: Record<SnackType, number> = {
+  deer: 25,
+  fish: 15,
+  bird: 10,
+  mouse: 5,
+};
+
+interface CollectEffect {
+  id: number;
+  x: number;
+  y: number;
+  snack: SnackType;
+  points: number;
+}
+
+function cloneGameState(gameState: GameState): GameState {
+  return {
+    ...gameState,
+    player: { ...gameState.player },
+    maze: {
+      ...gameState.maze,
+      start: { ...gameState.maze.start },
+      exit: { ...gameState.maze.exit },
+      cells: gameState.maze.cells.map((row) => [...row]),
+      snacks: gameState.maze.snacks.map((row) => [...row]),
+    },
+  };
+}
 
 function cellClassName(cellType: CellType, isPlayer: boolean): string {
   if (isPlayer) {
@@ -20,7 +61,12 @@ function cellClassName(cellType: CellType, isPlayer: boolean): string {
 
 export function createGame(): HTMLElement {
   let state = createGameState();
+  let initialState = cloneGameState(state);
   let renderGame = (): void => undefined;
+  let addCollectEffect = (_effect: CollectEffect): void => undefined;
+  let nextEffectId = 1;
+  let collectEffects: CollectEffect[] = [];
+  const effectNodes = new Map<number, HTMLDivElement>();
 
   const shell = document.createElement("main");
   shell.className = styles.shell;
@@ -29,36 +75,7 @@ export function createGame(): HTMLElement {
   layout.className = styles.layout;
   shell.append(layout);
 
-  layout.append(createHeader(), createGamePanel());
-
-  function createHeader(): HTMLElement {
-    const header = document.createElement("section");
-    header.className = `${styles.panel} ${styles.hero}`;
-
-    const eyebrow = document.createElement("p");
-    eyebrow.className = styles.eyebrow;
-    eyebrow.textContent = "Kinder-Labyrinth";
-
-    const title = document.createElement("h1");
-    title.className = styles.title;
-    title.textContent = "Puma Pepes Snack-Suche";
-
-    const intro = document.createElement("p");
-    intro.className = styles.intro;
-    intro.textContent =
-      "Finde den Ausgang auf der rechten Seite und sammle unterwegs moeglichst viele leckere Happen fuer Pepe den Puma.";
-
-    const badges = document.createElement("div");
-    badges.className = styles.badges;
-    badges.append(
-      createBadge("Pfeiltasten oder Steuerkreuz"),
-      createBadge("Neues Labyrinth bei jedem Laden"),
-      createBadge("Sammelt Snacks fuer Extrapunkte")
-    );
-
-    header.append(eyebrow, title, intro, badges);
-    return header;
-  }
+  layout.append(createGamePanel());
 
   function createBadge(text: string): HTMLElement {
     const badge = document.createElement("span");
@@ -71,6 +88,51 @@ export function createGame(): HTMLElement {
     const panel = document.createElement("section");
     panel.className = `${styles.panel} ${styles.gameArea}`;
 
+    const topBar = document.createElement("div");
+    topBar.className = styles.topBar;
+
+    const title = document.createElement("h1");
+    title.className = styles.title;
+    title.textContent = "Puma-Labyrinth";
+
+    const stats = document.createElement("div");
+    stats.className = styles.badges;
+
+    const scoreBadge = createBadge("");
+    const snackBadge = createBadge("");
+    stats.append(snackBadge, scoreBadge);
+
+    const actions = document.createElement("div");
+    actions.className = styles.actions;
+
+    const newGameButton = document.createElement("button");
+    newGameButton.type = "button";
+    newGameButton.className = `${styles.iconButton} ${styles.primaryAction}`;
+    newGameButton.textContent = "⟳";
+    newGameButton.title = "Neues Labyrinth";
+    newGameButton.setAttribute("aria-label", "Neues Labyrinth");
+    newGameButton.addEventListener("click", () => {
+      clearCollectEffects();
+      state = resetGameState();
+      initialState = cloneGameState(state);
+      render();
+    });
+
+    const restartButton = document.createElement("button");
+    restartButton.type = "button";
+    restartButton.className = styles.iconButton;
+    restartButton.textContent = "↺";
+    restartButton.title = "Von vorne";
+    restartButton.setAttribute("aria-label", "Von vorne starten");
+    restartButton.addEventListener("click", () => {
+      clearCollectEffects();
+      state = cloneGameState(initialState);
+      render();
+    });
+
+    actions.append(newGameButton, restartButton);
+    topBar.append(title, stats, actions);
+
     const boardFrame = document.createElement("div");
     boardFrame.className = styles.boardFrame;
 
@@ -80,61 +142,70 @@ export function createGame(): HTMLElement {
     board.setAttribute("aria-label", "Labyrinth mit Puma, Snacks und Ausgang");
     boardFrame.append(board);
 
-    const controls = document.createElement("aside");
-    controls.className = styles.controls;
+    const effectsLayer = document.createElement("div");
+    effectsLayer.className = styles.effectsLayer;
+    boardFrame.append(effectsLayer);
 
-    const stats = document.createElement("div");
-    stats.className = styles.badges;
-
-    const scoreBadge = createBadge("");
-    const snackBadge = createBadge("");
-    stats.append(scoreBadge, snackBadge);
+    const controlsBar = document.createElement("aside");
+    controlsBar.className = styles.controlsBar;
 
     const hint = document.createElement("p");
     hint.className = styles.hint;
-    hint.textContent =
-      "Tipp: Der Ausgang ist das gruene Feld am rechten Rand. Wandfelder blockieren deinen Weg.";
+    hint.textContent = "Gruen = Ausgang";
 
     const status = document.createElement("p");
     status.className = styles.status;
     status.setAttribute("aria-live", "polite");
-
-    const actions = document.createElement("div");
-    actions.className = styles.actions;
-
-    const newGameButton = document.createElement("button");
-    newGameButton.type = "button";
-    newGameButton.className = styles.button;
-    newGameButton.textContent = "Neues Labyrinth";
-    newGameButton.addEventListener("click", () => {
-      state = resetGameState();
-      render();
-    });
-
-    const restartButton = document.createElement("button");
-    restartButton.type = "button";
-    restartButton.className = `${styles.button} ${styles.buttonSecondary}`;
-    restartButton.textContent = "Von vorne";
-    restartButton.addEventListener("click", () => {
-      state = {
-        ...state,
-        player: { ...state.maze.start },
-        score: 0,
-        collectedSnacks: 0,
-        finished: false
-      };
-      render();
-    });
-
-    actions.append(newGameButton, restartButton);
 
     const joystick = createJoystick((direction) => {
       state = movePlayer(state, direction);
       render();
     });
 
-    controls.append(stats, hint, joystick, actions, status);
-    panel.append(boardFrame, controls);
+    controlsBar.append(hint, joystick, status);
+    panel.append(topBar, boardFrame, controlsBar);
+
+    function updateBoardScale(gameState: GameState): void {
+      if (!panel.isConnected) {
+        return;
+      }
+
+      const panelStyles = window.getComputedStyle(panel);
+      const gap = Number.parseFloat(panelStyles.rowGap) || 0;
+      const paddingTop = Number.parseFloat(panelStyles.paddingTop) || 0;
+      const paddingBottom = Number.parseFloat(panelStyles.paddingBottom) || 0;
+      const paddingLeft = Number.parseFloat(panelStyles.paddingLeft) || 0;
+      const paddingRight = Number.parseFloat(panelStyles.paddingRight) || 0;
+      const topBarHeight = topBar.getBoundingClientRect().height;
+      const controlsHeight = controlsBar.getBoundingClientRect().height;
+      const availableWidth = Math.max(
+        panel.clientWidth - paddingLeft - paddingRight - 6,
+        120,
+      );
+      const availableHeight = Math.max(
+        panel.clientHeight -
+          paddingTop -
+          paddingBottom -
+          topBarHeight -
+          controlsHeight -
+          gap * 2 -
+          6,
+        120,
+      );
+      const cellSize = Math.max(
+        14,
+        Math.floor(
+          Math.min(
+            availableWidth / gameState.maze.width,
+            availableHeight / gameState.maze.height,
+          ),
+        ),
+      );
+
+      boardFrame.style.height = `${availableHeight}px`;
+      board.style.setProperty("--cell-size", `${cellSize}px`);
+      effectsLayer.style.setProperty("--cell-size", `${cellSize}px`);
+    }
 
     function renderBoard(gameState: GameState): void {
       board.textContent = "";
@@ -145,26 +216,80 @@ export function createGame(): HTMLElement {
           const cell = document.createElement("div");
           const isPlayer = gameState.player.x === x && gameState.player.y === y;
           cell.className = cellClassName(gameState.maze.cells[y][x], isPlayer);
+
+          const snack = gameState.maze.snacks[y][x];
+          if (!isPlayer && snack) {
+            const emoji = document.createElement("span");
+            emoji.className = styles.snackEmoji;
+            emoji.textContent = SNACK_EMOJIS[snack];
+            emoji.setAttribute("aria-hidden", "true");
+            cell.append(emoji);
+          }
+
           board.append(cell);
         }
       }
     }
 
     function renderStats(gameState: GameState): void {
-      scoreBadge.textContent = `Punkte: ${gameState.score}`;
-      snackBadge.textContent = `Snacks: ${gameState.collectedSnacks}/${gameState.maze.totalSnacks}`;
-      status.textContent = gameState.finished
-        ? "Geschafft! Pepe ist draussen."
-        : "Sammle Snacks und finde den Ausgang.";
+      scoreBadge.textContent = `Punkte ${gameState.score}`;
+      snackBadge.textContent = `Snacks ${gameState.collectedSnacks}/${gameState.maze.totalSnacks}`;
+      status.textContent = gameState.finished ? "Geschafft!" : "";
     }
 
+    function clearCollectEffects(): void {
+      collectEffects = [];
+      effectNodes.forEach((node) => node.remove());
+      effectNodes.clear();
+    }
+
+    function updateEffectPositions(): void {
+      const boardRect = board.getBoundingClientRect();
+      const frameRect = boardFrame.getBoundingClientRect();
+      const leftOffset = boardRect.left - frameRect.left;
+      const topOffset = boardRect.top - frameRect.top;
+
+      for (const effect of collectEffects) {
+        const item = effectNodes.get(effect.id);
+
+        if (!item) {
+          continue;
+        }
+
+        item.style.left = `calc(${leftOffset}px + (${effect.x} + 0.5) * var(--cell-size))`;
+        item.style.top = `calc(${topOffset}px + (${effect.y} + 0.5) * var(--cell-size))`;
+      }
+    }
+
+    addCollectEffect = (effect: CollectEffect): void => {
+      const item = document.createElement("div");
+      item.className = styles.collectEffect;
+
+      const emoji = document.createElement("span");
+      emoji.className = styles.collectEmoji;
+      emoji.textContent = SNACK_EMOJIS[effect.snack];
+
+      const points = document.createElement("span");
+      points.className = styles.collectPoints;
+      points.textContent = `+${effect.points}`;
+
+      item.append(emoji, points);
+      effectsLayer.append(item);
+      effectNodes.set(effect.id, item);
+      updateEffectPositions();
+    };
+
     function render(): void {
+      updateBoardScale(state);
       renderBoard(state);
       renderStats(state);
+      updateEffectPositions();
     }
 
     renderGame = render;
-    render();
+    requestAnimationFrame(render);
+
+    window.addEventListener("resize", render);
     return panel;
   }
 
@@ -176,7 +301,34 @@ export function createGame(): HTMLElement {
     }
 
     event.preventDefault();
+    const nextX = state.player.x + direction.x;
+    const nextY = state.player.y + direction.y;
+    const collectedSnack = state.maze.snacks[nextY]?.[nextX] ?? null;
+
     state = movePlayer(state, direction);
+
+    if (collectedSnack) {
+      const effectId = nextEffectId;
+      nextEffectId += 1;
+
+      const effect: CollectEffect = {
+        id: effectId,
+        x: nextX,
+        y: nextY,
+        snack: collectedSnack,
+        points: SNACK_POINTS[collectedSnack],
+      };
+
+      collectEffects = [...collectEffects, effect];
+      addCollectEffect(effect);
+
+      window.setTimeout(() => {
+        collectEffects = collectEffects.filter((effect) => effect.id !== effectId);
+        effectNodes.get(effectId)?.remove();
+        effectNodes.delete(effectId);
+      }, 1100);
+    }
+
     renderGame();
   });
 

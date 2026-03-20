@@ -1,9 +1,10 @@
-import type { CellType, MazeData, Position } from "../../types/game";
+import type { CellType, MazeData, Position, SnackType } from "../../types/game";
 import { randomItem, shuffle } from "../../utils/random";
 
 const DEFAULT_WIDTH = 17;
 const DEFAULT_HEIGHT = 15;
 const SNACK_CHANCE = 0.22;
+const SNACK_TYPES: SnackType[] = ["deer", "fish", "bird", "mouse"];
 
 const STEP_DIRECTIONS = [
   { x: 0, y: -2 },
@@ -14,6 +15,10 @@ const STEP_DIRECTIONS = [
 
 function createFilledGrid(width: number, height: number, cell: CellType): CellType[][] {
   return Array.from({ length: height }, () => Array.from({ length: width }, () => cell));
+}
+
+function createSnackGrid(width: number, height: number): (SnackType | null)[][] {
+  return Array.from({ length: height }, () => Array.from({ length: width }, () => null));
 }
 
 function inBounds(x: number, y: number, width: number, height: number): boolean {
@@ -75,7 +80,12 @@ function findExitPosition(cells: CellType[][], start: Position): Position {
   return preferred[preferred.length - 1]?.candidate ?? { x: cells[0].length - 1, y: start.y };
 }
 
-function placeSnacks(cells: CellType[][], start: Position, exit: Position): number {
+function placeSnacks(
+  cells: CellType[][],
+  snacks: (SnackType | null)[][],
+  start: Position,
+  exit: Position
+): number {
   let totalSnacks = 0;
 
   for (let y = 1; y < cells.length - 1; y += 1) {
@@ -91,7 +101,7 @@ function placeSnacks(cells: CellType[][], start: Position, exit: Position): numb
         continue;
       }
 
-      cells[y][x] = "snack";
+      snacks[y][x] = randomItem(SNACK_TYPES);
       totalSnacks += 1;
     }
   }
@@ -103,6 +113,7 @@ export function generateMaze(width = DEFAULT_WIDTH, height = DEFAULT_HEIGHT): Ma
   const safeWidth = width % 2 === 0 ? width + 1 : width;
   const safeHeight = height % 2 === 0 ? height + 1 : height;
   const cells = createFilledGrid(safeWidth, safeHeight, "wall");
+  const snacks = createSnackGrid(safeWidth, safeHeight);
   const possibleStartRows = Array.from({ length: (safeHeight - 1) / 2 }, (_, index) => index * 2 + 1);
   const startY = randomItem(possibleStartRows);
   const start = { x: 0, y: startY };
@@ -119,12 +130,13 @@ export function generateMaze(width = DEFAULT_WIDTH, height = DEFAULT_HEIGHT): Ma
     return generateMaze(safeWidth + 2, safeHeight + 2);
   }
 
-  const totalSnacks = placeSnacks(cells, start, exit);
+  const totalSnacks = placeSnacks(cells, snacks, start, exit);
 
   return {
     width: safeWidth,
     height: safeHeight,
     cells,
+    snacks,
     start,
     exit,
     totalSnacks

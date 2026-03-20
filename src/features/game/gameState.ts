@@ -1,6 +1,13 @@
-import type { Direction, GameState, Position } from "../../types/game";
+import type { Direction, GameState, Position, SnackType } from "../../types/game";
 import { playSnackSound, playWinSound } from "./audio";
 import { generateMaze } from "./mazeGenerator";
+
+const SNACK_SCORES: Record<SnackType, number> = {
+  deer: 25,
+  fish: 15,
+  bird: 10,
+  mouse: 5
+};
 
 function clonePosition(position: Position): Position {
   return { x: position.x, y: position.y };
@@ -39,14 +46,17 @@ export function movePlayer(state: GameState, direction: Direction): GameState {
     ...state,
     maze: {
       ...state.maze,
-      cells: state.maze.cells.map((row) => [...row])
+      cells: state.maze.cells.map((row) => [...row]),
+      snacks: state.maze.snacks.map((row) => [...row])
     },
     player: { x: nextX, y: nextY }
   };
 
-  if (targetCell === "snack") {
-    nextState.maze.cells[nextY][nextX] = "path";
-    nextState.score += 10;
+  const snack = nextState.maze.snacks[nextY][nextX];
+
+  if (snack) {
+    nextState.maze.snacks[nextY][nextX] = null;
+    nextState.score += SNACK_SCORES[snack];
     nextState.collectedSnacks += 1;
     playSnackSound();
   }

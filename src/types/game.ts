@@ -1,4 +1,6 @@
-export type CellType = "wall" | "path" | "snack" | "exit";
+export type CellType = "wall" | "path" | "exit";
+
+export type SnackType = "deer" | "fish" | "bird" | "mouse";
 
 export interface Position {
   x: number;
@@ -9,6 +11,7 @@ export interface MazeData {
   width: number;
   height: number;
   cells: CellType[][];
+  snacks: (SnackType | null)[][];
   start: Position;
   exit: Position;
   totalSnacks: number;
