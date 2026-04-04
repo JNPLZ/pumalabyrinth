@@ -19,8 +19,8 @@ const KEY_TO_DIRECTION: Record<string, Direction> = {
 const SNACK_EMOJIS: Record<SnackType, string> = {
   deer: "🦌",
   fish: "🐟",
-  bird: "🐦",
-  mouse: "🐭",
+  bird: "🐦‍⬛",
+  mouse: "🐁",
 };
 
 const DIFFICULTY_LABELS: Record<Difficulty, string> = {
@@ -37,6 +37,10 @@ interface CollectEffect {
   y: number;
   snack: SnackType;
   points: number;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
 }
 
 function cellClassName(cellType: CellType, isPlayer: boolean): string {
@@ -119,18 +123,14 @@ export function createGame(): HTMLElement {
   controlsBar.className = styles.controlsBar;
   gameArea.append(controlsBar);
 
-  const hint = document.createElement("p");
-  hint.className = styles.hint;
-  hint.textContent = "Gruen = Ausgang";
-
-  const joystick = createJoystick((direction) => {
-    handleMove(direction);
+  const joystick = createJoystick((directions) => {
+    handleMovePattern(directions);
   });
 
   const status = document.createElement("p");
   status.className = styles.status;
   status.setAttribute("aria-live", "polite");
-  controlsBar.append(hint, joystick, status);
+  controlsBar.append(joystick, status);
 
   const overlay = document.createElement("section");
   overlay.className = styles.overlay;
@@ -256,9 +256,24 @@ export function createGame(): HTMLElement {
     scheduleRender();
   }
 
+  function isCompactLayout(): boolean {
+    return (
+      window.matchMedia("(max-width: 820px)").matches ||
+      window.matchMedia("(pointer: coarse)").matches
+    );
+  }
+
+  function isSideBySideLayout(): boolean {
+    return isCompactLayout() && window.matchMedia("(orientation: landscape)").matches;
+  }
+
+  function getMinimumBottomSpace(): number {
+    return isSideBySideLayout() ? 100 : 75;
+  }
+
   function updateBoardScale(): void {
     const availableWidth = Math.max(boardFrame.clientWidth - 10, 120);
-    const availableHeight = Math.max(boardFrame.clientHeight - 10, 120);
+    let availableHeight = Math.max(boardFrame.clientHeight - 10, 120);
     const boardStyles = window.getComputedStyle(board);
     const gap = Number.parseFloat(boardStyles.columnGap || boardStyles.gap) || 0;
     const paddingX =
@@ -267,6 +282,22 @@ export function createGame(): HTMLElement {
     const paddingY =
       (Number.parseFloat(boardStyles.paddingTop) || 0) +
       (Number.parseFloat(boardStyles.paddingBottom) || 0);
+
+    if (isCompactLayout() && !isSideBySideLayout()) {
+      const minimumJoystickSize = 96;
+      const minimumBottomSpace = getMinimumBottomSpace();
+      const controlChrome = status.offsetHeight + 36;
+      const layoutHeight = Math.max(gameArea.clientHeight - topBar.offsetHeight, 120);
+
+      availableHeight = Math.max(
+        Math.min(
+          layoutHeight - minimumJoystickSize - minimumBottomSpace - controlChrome,
+          layoutHeight,
+        ),
+        120,
+      );
+    }
+
     const widthCellSize = Math.floor(
       (availableWidth - paddingX - gap * (state.maze.width - 1)) / state.maze.width,
     );
@@ -276,6 +307,27 @@ export function createGame(): HTMLElement {
     const cellSize = Math.max(8, Math.min(widthCellSize, heightCellSize));
 
     board.style.setProperty("--cell-size", `${cellSize}px`);
+  }
+
+  function updateJoystickScale(): void {
+    if (!isCompactLayout()) {
+      joystick.style.removeProperty("--joystick-size");
+      return;
+    }
+
+    const statusHeight = status.offsetHeight;
+    const reservedBottomSpace = getMinimumBottomSpace();
+    const verticalPadding = 32;
+    const usableHeight =
+      controlsBar.clientHeight - statusHeight - reservedBottomSpace - verticalPadding;
+    const usableWidth = controlsBar.clientWidth - 24;
+    const nextSize = clamp(
+      Math.min(usableHeight * 0.78, usableWidth * 0.58, 250),
+      96,
+      250,
+    );
+
+    joystick.style.setProperty("--joystick-size", `${Math.round(nextSize)}px`);
   }
 
   function renderBoard(): void {
@@ -394,6 +446,7 @@ export function createGame(): HTMLElement {
     renderStats();
     updateBoardScale();
     renderBoard();
+    updateJoystickScale();
     updateEffectPositions();
   }
 
@@ -431,6 +484,16 @@ export function createGame(): HTMLElement {
     }
 
     scheduleRender();
+  }
+
+  function handleMovePattern(directions: Direction[]): void {
+    for (const direction of directions) {
+      if (mode !== "playing") {
+        return;
+      }
+
+      handleMove(direction);
+    }
   }
 
   titleButton.addEventListener("click", () => {

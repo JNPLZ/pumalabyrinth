@@ -1,21 +1,28 @@
 import type { Direction } from "../../types/game";
 import styles from "./joystick.module.css";
 
-type MoveHandler = (direction: Direction) => void;
+type MoveHandler = (directions: Direction[]) => void;
 
 const THRESHOLD = 12;
 const REPEAT_MS = 140;
 
-function getDirection(offsetX: number, offsetY: number): Direction | null {
+function getDirections(offsetX: number, offsetY: number): Direction[] {
+  const horizontalDirection =
+    Math.abs(offsetX) >= THRESHOLD ? { x: offsetX > 0 ? 1 : -1, y: 0 } : null;
+  const verticalDirection =
+    Math.abs(offsetY) >= THRESHOLD ? { x: 0, y: offsetY > 0 ? 1 : -1 } : null;
+
   if (Math.abs(offsetX) < THRESHOLD && Math.abs(offsetY) < THRESHOLD) {
-    return null;
+    return [];
   }
 
-  if (Math.abs(offsetX) > Math.abs(offsetY)) {
-    return offsetX > 0 ? { x: 1, y: 0 } : { x: -1, y: 0 };
+  if (horizontalDirection && verticalDirection) {
+    return Math.abs(offsetX) > Math.abs(offsetY)
+      ? [horizontalDirection, verticalDirection]
+      : [verticalDirection, horizontalDirection];
   }
 
-  return offsetY > 0 ? { x: 0, y: 1 } : { x: 0, y: -1 };
+  return horizontalDirection ? [horizontalDirection] : [verticalDirection!];
 }
 
 export function createJoystick(onMove: MoveHandler): HTMLElement {
@@ -33,7 +40,7 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
 
   let intervalId: number | null = null;
   let activePointerId: number | null = null;
-  let currentDirection: Direction | null = null;
+  let currentDirectionKey = "";
 
   function stopRepeating(): void {
     if (intervalId !== null) {
@@ -45,15 +52,19 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
   function resetThumb(): void {
     thumb.style.transform = "translate(-50%, -50%)";
     thumb.classList.remove(styles.thumbActive);
-    currentDirection = null;
+    currentDirectionKey = "";
     stopRepeating();
   }
 
-  function startRepeating(direction: Direction): void {
+  function directionKey(directions: Direction[]): string {
+    return directions.map((direction) => `${direction.x},${direction.y}`).join("|");
+  }
+
+  function startRepeating(directions: Direction[]): void {
     stopRepeating();
-    onMove(direction);
+    onMove(directions);
     intervalId = window.setInterval(() => {
-      onMove(direction);
+      onMove(directions);
     }, REPEAT_MS);
   }
 
@@ -68,24 +79,21 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
     const factor = distance > maxRadius ? maxRadius / distance : 1;
     const offsetX = rawX * factor;
     const offsetY = rawY * factor;
-    const nextDirection = getDirection(rawX, rawY);
+    const nextDirections = getDirections(rawX, rawY);
+    const nextDirectionKey = directionKey(nextDirections);
 
     thumb.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`;
     thumb.classList.add(styles.thumbActive);
 
-    if (!nextDirection) {
-      currentDirection = null;
+    if (nextDirections.length === 0) {
+      currentDirectionKey = "";
       stopRepeating();
       return;
     }
 
-    if (
-      !currentDirection ||
-      currentDirection.x !== nextDirection.x ||
-      currentDirection.y !== nextDirection.y
-    ) {
-      currentDirection = nextDirection;
-      startRepeating(nextDirection);
+    if (currentDirectionKey !== nextDirectionKey) {
+      currentDirectionKey = nextDirectionKey;
+      startRepeating(nextDirections);
     }
   }
 
