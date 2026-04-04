@@ -123,8 +123,8 @@ export function createGame(): HTMLElement {
   controlsBar.className = styles.controlsBar;
   gameArea.append(controlsBar);
 
-  const joystick = createJoystick((directions) => {
-    handleMovePattern(directions);
+  const joystick = createJoystick((direction) => {
+    handleMove(direction);
   });
 
   const status = document.createElement("p");
@@ -484,16 +484,6 @@ export function createGame(): HTMLElement {
     }
 
     scheduleRender();
-  }
-
-  function handleMovePattern(directions: Direction[]): void {
-    for (const direction of directions) {
-      if (mode !== "playing") {
-        return;
-      }
-
-      handleMove(direction);
-    }
   }
 
   titleButton.addEventListener("click", () => {

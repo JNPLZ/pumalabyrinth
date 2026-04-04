@@ -1,10 +1,10 @@
 import type { Direction } from "../../types/game";
 import styles from "./joystick.module.css";
 
-type MoveHandler = (directions: Direction[]) => void;
+type MoveHandler = (direction: Direction) => void;
 
 const THRESHOLD = 12;
-const REPEAT_MS = 140;
+const REPEAT_MS = 120;
 
 function getDirections(offsetX: number, offsetY: number): Direction[] {
   const horizontalDirection =
@@ -41,6 +41,8 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
   let intervalId: number | null = null;
   let activePointerId: number | null = null;
   let currentDirectionKey = "";
+  let currentDirections: Direction[] = [];
+  let nextDirectionIndex = 0;
 
   function stopRepeating(): void {
     if (intervalId !== null) {
@@ -53,6 +55,8 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
     thumb.style.transform = "translate(-50%, -50%)";
     thumb.classList.remove(styles.thumbActive);
     currentDirectionKey = "";
+    currentDirections = [];
+    nextDirectionIndex = 0;
     stopRepeating();
   }
 
@@ -60,11 +64,23 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
     return directions.map((direction) => `${direction.x},${direction.y}`).join("|");
   }
 
+  function emitMove(): void {
+    if (currentDirections.length === 0) {
+      return;
+    }
+
+    const direction = currentDirections[nextDirectionIndex];
+    nextDirectionIndex = (nextDirectionIndex + 1) % currentDirections.length;
+    onMove(direction);
+  }
+
   function startRepeating(directions: Direction[]): void {
     stopRepeating();
-    onMove(directions);
+    currentDirections = directions;
+    nextDirectionIndex = 0;
+    emitMove();
     intervalId = window.setInterval(() => {
-      onMove(directions);
+      emitMove();
     }, REPEAT_MS);
   }
 
@@ -87,6 +103,8 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
 
     if (nextDirections.length === 0) {
       currentDirectionKey = "";
+      currentDirections = [];
+      nextDirectionIndex = 0;
       stopRepeating();
       return;
     }
