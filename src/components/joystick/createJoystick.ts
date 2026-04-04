@@ -5,6 +5,7 @@ type MoveHandler = (direction: Direction) => void;
 
 const THRESHOLD = 12;
 const REPEAT_MS = 120;
+const DRAG_ACTIVATION_DISTANCE = 10;
 
 function getDirections(offsetX: number, offsetY: number): Direction[] {
   const horizontalDirection =
@@ -43,6 +44,9 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
   let currentDirectionKey = "";
   let currentDirections: Direction[] = [];
   let nextDirectionIndex = 0;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let isDragging = false;
 
   function stopRepeating(): void {
     if (intervalId !== null) {
@@ -57,6 +61,7 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
     currentDirectionKey = "";
     currentDirections = [];
     nextDirectionIndex = 0;
+    isDragging = false;
     stopRepeating();
   }
 
@@ -118,13 +123,25 @@ export function createJoystick(onMove: MoveHandler): HTMLElement {
   base.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     activePointerId = event.pointerId;
+    dragStartX = event.clientX;
+    dragStartY = event.clientY;
+    isDragging = false;
     base.setPointerCapture(event.pointerId);
-    updateFromEvent(event);
   });
 
   base.addEventListener("pointermove", (event) => {
     if (event.pointerId !== activePointerId) {
       return;
+    }
+
+    if (!isDragging) {
+      const dragDistance = Math.hypot(event.clientX - dragStartX, event.clientY - dragStartY);
+
+      if (dragDistance < DRAG_ACTIVATION_DISTANCE) {
+        return;
+      }
+
+      isDragging = true;
     }
 
     updateFromEvent(event);
